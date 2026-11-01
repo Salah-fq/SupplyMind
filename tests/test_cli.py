@@ -9,7 +9,7 @@ def test_status_message_documents_the_forecast_horizon_and_simulation() -> None:
 
 
 def test_main_prints_the_status_message(capsys) -> None:
-    exit_code = main()
+    exit_code = main([])
 
     assert exit_code == 0
     assert capsys.readouterr().out.strip() == build_status_message()

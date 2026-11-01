@@ -64,6 +64,18 @@ ruff check .
 Le premier appel doit afficher le nom du projet, son horizon de prévision et le
 fait que les stocks sont simulés.
 
+### Inspection des données Raw
+
+Après avoir placé les fichiers M5 dans `data/raw/` :
+
+```powershell
+python -m supplymind inspect-raw
+```
+
+Cette commande vérifie les trois fichiers requis, leur schéma, leurs dimensions
+et leur empreinte SHA-256, puis écrit un reçu technique local dans
+`data/bronze/ingestion_manifest.json`. Elle ne modifie jamais les CSV Raw.
+
 ## Structure actuelle
 
 ```text
