@@ -1,6 +1,6 @@
 # Données locales
 
-Ce dossier accueillera les données du projet à partir de la phase 2 :
+Ce dossier contient les données locales du projet :
 
 - `raw/` : fichiers M5 originaux et immuables ;
 - `bronze/` : copie ingérée avec métadonnées techniques ;
@@ -15,5 +15,6 @@ M5 initialement attendus sont :
 - `calendar.csv` ;
 - `sell_prices.csv`.
 
-Aucun de ces fichiers n'est encore présent ou considéré comme ingéré.
+`python -m supplymind download-m5` les télécharge et `python -m supplymind build-bronze`
+construit la couche Bronze. Les couches Silver et Gold n'existent pas encore.
 

@@ -31,3 +31,71 @@ La jointure quotidienne avec les ventes passera plus tard par `calendar.csv` :
 ```text
 sales.d -> calendar.d -> calendar.wm_yr_wk -> sell_prices.wm_yr_wk
 ```
+
+# Couche Bronze
+
+`calendar.parquet` reprend `calendar.csv` sans modification.
+
+## `sales_selected_wide.parquet`
+
+Une ligne représente un couple produit-magasin. Le fichier contient 50 lignes
+et 1 919 colonnes : six colonnes d'identification et 1 913 colonnes de ventes
+quotidiennes.
+
+| Colonne | Signification |
+|---|---|
+| `id` | Identifiant complet de la série produit-magasin |
+| `item_id` | Identifiant du produit |
+| `dept_id` | Département auquel appartient le produit |
+| `cat_id` | Catégorie du produit, ici `FOODS` |
+| `store_id` | Magasin, ici `CA_1` |
+| `state_id` | État américain, ici `CA` |
+| `d_1` à `d_1913` | Nombre d'unités vendues pendant chaque jour |
+
+Ce format est dit « large » : chaque jour est une colonne. Il est conservé en
+Bronze pour rester proche de la source. La couche Silver passera les ventes au
+format long, avec une ligne par produit et par date.
+
+## `sell_prices_selected.parquet`
+
+Une ligne représente le prix d'un produit dans un magasin pour une semaine
+Walmart. Le fichier Bronze contient 11 941 lignes.
+
+| Colonne | Signification |
+|---|---|
+| `store_id` | Identifiant du magasin |
+| `item_id` | Identifiant du produit |
+| `wm_yr_wk` | Identifiant de la semaine Walmart |
+| `sell_price` | Prix de vente du produit pendant la semaine |
+
+Le prix est hebdomadaire alors que les ventes sont quotidiennes. La jointure
+future suivra donc `ventes.d → calendrier.wm_yr_wk → prix.wm_yr_wk`, avec
+`store_id` et `item_id` pour identifier le produit-magasin.
+
+## `selected_products.parquet`
+
+Ce fichier documente pourquoi chaque produit appartient au portefeuille.
+
+| Colonne | Signification |
+|---|---|
+| `id` à `state_id` | Identifiants repris du fichier de ventes |
+| `active_days_train` | Jours entre la première vente et `d_1829` inclus |
+| `mean_daily_sales_train` | Ventes quotidiennes moyennes sur ces jours |
+| `total_sales_train` | Ventes totales sur `d_1:d_1829` |
+| `nonzero_share_train` | Proportion de ces jours avec au moins une vente |
+| `demand_segment` | Segment `regular`, `medium` ou `intermittent` |
+
+La segmentation sert uniquement à obtenir un portefeuille diversifié. Elle ne
+constitue pas encore l'analyse statistique de la demande prévue en phase 4.
+
+## `manifest.json`
+
+Le manifeste enregistre :
+
+- le périmètre utilisé ;
+- la période de sélection ;
+- les dimensions de chaque sortie ;
+- une empreinte SHA-256 de chaque fichier Raw et MD5 de chaque fichier Bronze.
+
+MD5 permet ici de détecter une modification ou une corruption accidentelle. Ce
+n'est pas un mécanisme de sécurité cryptographique moderne.

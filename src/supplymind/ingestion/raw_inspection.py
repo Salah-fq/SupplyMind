@@ -130,4 +130,3 @@ def write_manifest(raw_dir: Path, output_path: Path) -> dict[str, object]:
         encoding="utf-8",
     )
     return manifest
-

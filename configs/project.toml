@@ -1,0 +1,27 @@
+[project]
+name = "SupplyMind"
+forecast_horizon_days = 28
+frequency = "daily"
+
+[scope]
+store_id = "CA_1"
+category_id = "FOODS"
+product_count = 50
+# Historique minimal, compté depuis la première vente du produit.
+min_history_days = 365
+
+[forecast]
+lower_quantile = 0.10
+central_quantile = 0.50
+upper_quantile = 0.90
+
+[simulation]
+lead_time_days = 7
+target_service_level = 0.95
+
+# Toutes les valeurs de cette section sont des hypothèses de simulation.
+# Elles ne proviennent pas du jeu de données M5.
+[simulation.cost_assumptions]
+purchase_cost_share_of_sell_price = 0.60
+daily_holding_cost_share_of_purchase_cost = 0.001
+stockout_cost_share_of_sell_price = 2.00

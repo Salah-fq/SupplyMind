@@ -11,7 +11,10 @@ requires-python = ">=3.11,<3.15"
 authors = [
     { name = "SupplyMind project" },
 ]
-dependencies = []
+dependencies = [
+    "pandas>=2.2,<4",
+    "pyarrow>=17,<24",
+]
 
 [project.optional-dependencies]
 dev = [

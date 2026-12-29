@@ -13,4 +13,3 @@ def test_main_prints_the_status_message(capsys) -> None:
 
     assert exit_code == 0
     assert capsys.readouterr().out.strip() == build_status_message()
-

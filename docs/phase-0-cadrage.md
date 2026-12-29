@@ -10,7 +10,8 @@ total, sous contraintes de budget et de capacité.
 
 - un magasin : `CA_1` ;
 - une catégorie : `FOODS` ;
-- 100 produits, dont 70 à demande régulière et 30 à demande intermittente ;
+- 50 produits : 20 à demande régulière, 15 intermédiaire et 15 intermittente (100 prévus au
+  départ, périmètre réduit en phase 2) ;
 - fréquence quotidienne et horizon de 28 jours ;
 - baseline saisonnière, LightGBM central, puis quantiles q10/q50/q90 ;
 - validation chronologique et test final de 28 jours verrouillé ;

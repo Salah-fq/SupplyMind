@@ -65,4 +65,3 @@ def test_write_manifest_creates_a_traceable_receipt(tmp_path: Path) -> None:
     assert manifest["manifest_version"] == 1
     assert manifest["source_layer"] == "raw"
     assert len(manifest["files"]) == 3
-

@@ -3,4 +3,3 @@
 from supplymind.cli import main
 
 raise SystemExit(main())
-
