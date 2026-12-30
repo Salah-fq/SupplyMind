@@ -11,7 +11,7 @@ recommandations de réapprovisionnement sous contraintes de budget et de capacit
 ## État du projet
 
 Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référence), 4
-(LightGBM) et 5 (quantiles) sont terminées. Le projet fournit :
+(LightGBM), 5 (quantiles) et 6 (simulation des stocks) sont terminées. Le projet fournit :
 
 - le téléchargement des fichiers M5, vérifié par empreinte MD5 ;
 - un contrôle du schéma et des dimensions des fichiers Raw ;
@@ -22,9 +22,10 @@ Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référ
 - une prévision de référence à 28 jours, évaluée sur deux fenêtres chronologiques ;
 - un modèle LightGBM comparé à cette référence avec le même protocole ;
 - des prévisions par quantiles (q10, q50, q90) dont la fiabilité est mesurée ;
+- une simulation quotidienne des stocks, qui compare trois politiques de commande ;
 - des tests automatisés, dont la construction complète sur un petit jeu simulé.
 
-La simulation des stocks et le réapprovisionnement ne sont pas encore implémentés.
+L'optimisation des commandes sous budget n'est pas encore implémentée.
 
 ### Résultats
 
@@ -44,10 +45,21 @@ commande.
 | Ventes entre q10 et q90 | 80 % | 71,6 % | **77,4 %** |
 | Pinball loss | la plus basse | 1,351 | **1,177** |
 
+| Stocks simulés en validation | Couverture fixe | Quantile historique | LightGBM |
+|---|---:|---:|---:|
+| Demande servie (objectif 95 %) | 92,7 % | 93,8 % | 93,8 % |
+| Produits-jours en rupture | 7,6 % | 6,7 % | **5,6 %** |
+| Stock nécessaire pour servir 95 % ($) | 3 495 | **2 953** | 3 244 |
+
+Dans cette simulation, de meilleures prévisions quotidiennes ne suffisent pas à réduire le stock :
+LightGBM ne fait pas mieux qu'un simple quantile historique. Les coûts, délais et stocks sont des
+hypothèses.
+
 Les 28 derniers jours restent réservés au test final et n'ont pas été évalués.
 
 Détails et limites : [référence](docs/phase-03-silver-baseline.md),
-[LightGBM](docs/phase-04-lightgbm.md) et [quantiles](docs/phase-05-quantiles.md).
+[LightGBM](docs/phase-04-lightgbm.md), [quantiles](docs/phase-05-quantiles.md) et
+[stocks](docs/phase-06-simulation-stocks.md).
 
 ## Périmètre du MVP
 
@@ -111,6 +123,7 @@ python -m supplymind build-silver
 python -m supplymind evaluate-baseline
 python -m supplymind evaluate-lightgbm
 python -m supplymind evaluate-quantiles
+python -m supplymind simulate-stock
 ```
 
 ### Inspection des données Raw
@@ -145,5 +158,5 @@ que lorsqu'ils contiendront une fonctionnalité réelle.
 
 ## Prochaine phase
 
-La phase 6 simulera les stocks et comparera une politique de réapprovisionnement fondée sur ces
-prévisions à une politique naïve, avec des coûts, délais et budgets simulés.
+La phase 7 répartira un budget limité entre les produits par optimisation, et la comparera à la
+règle de priorité simple de la phase 6.

@@ -88,6 +88,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
     )
     quantile_parser.add_argument("--output-dir", type=Path, default=Path("reports/quantiles"))
+
+    stock_parser = subparsers.add_parser(
+        "simulate-stock",
+        help="simulate stock and compare reordering policies on the validation period",
+    )
+    stock_parser.add_argument("--project-config", type=Path, default=Path("configs/project.toml"))
+    stock_parser.add_argument(
+        "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
+    )
+    stock_parser.add_argument("--output-dir", type=Path, default=Path("reports/inventory"))
     return parser
 
 
@@ -176,6 +186,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"below the low bound: {scores['below_low']:.1%}"
         )
         print(f"Interval coverage {scores['coverage']:.1%} | width {scores['width']:.2f}")
+        return 0
+
+    if args.command == "simulate-stock":
+        from supplymind.inventory.simulation import run_simulation
+
+        if not args.silver_file.is_file():
+            print(f"Silver table not found: {args.silver_file}. Run build-silver first.")
+            return 1
+        report = run_simulation(args.project_config, args.silver_file, args.output_dir)
+        print(f"Simulated stock, target fill rate {report['assumptions']['target_fill_rate']:.0%}")
+        for policy, scores in report["validation"].items():
+            print(
+                f"{policy}: fill rate {scores['fill_rate']:.1%} | "
+                f"average stock value {scores['average_stock_value']:.0f} | "
+                f"holding and stockout cost {scores['total_cost']:.0f}"
+            )
         return 0
 
     print(build_status_message())
