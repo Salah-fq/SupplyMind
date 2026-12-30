@@ -11,7 +11,8 @@ recommandations de réapprovisionnement sous contraintes de budget et de capacit
 ## État du projet
 
 Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référence), 4
-(LightGBM), 5 (quantiles), 6 (simulation des stocks) et 7 (budget serré) sont terminées. Le projet fournit :
+(LightGBM), 5 (quantiles), 6 (simulation des stocks), 7 (budget serré) et 8 (test final) sont
+terminées. Le projet fournit :
 
 - le téléchargement des fichiers M5, vérifié par empreinte MD5 ;
 - un contrôle du schéma et des dimensions des fichiers Raw ;
@@ -26,9 +27,24 @@ Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référ
 - une répartition optimisée d'un budget serré, comparée à une règle de priorité simple ;
 - des tests automatisés, dont la construction complète sur un petit jeu simulé.
 
-Le test final n'est pas encore évalué.
+Le test final a été évalué une seule fois, avec des choix commités avant de le lancer.
 
-### Résultats
+### Test final
+
+Mesuré sur 28 jours jamais utilisés pour choisir les modèles :
+
+| Mesure | Objectif | Référence | LightGBM |
+|---|---:|---:|---:|
+| MAE | la plus basse | **3,48** | 3,50 |
+| Pinball loss | la plus basse | 1,210 | **1,070** |
+| Ventes sous ou à la borne haute (q90) | 90 % | 81,1 % | **92,5 %** |
+| Ventes entre q10 et q90 | 80 % | 74,6 % | **84,1 %** |
+
+**Les bornes sont fiables, mais le gain sur l'erreur centrale ne se confirme pas.** Un produit qui ne
+se vend plus depuis trois semaines suffit à l'effacer : le modèle continue de le prévoir. Côté stocks
+simulés, aucun gain n'est démontré.
+
+### Résultats en validation
 
 | Prévision en validation | MAE | WMAPE | Biais |
 |---|---:|---:|---:|
@@ -60,11 +76,10 @@ Avec un budget réduit à 0,8 fois les ventes moyennes, optimiser la répartitio
 de −1,2 % avec le quantile historique et de +3,5 % avec LightGBM : aucun gain n'est démontré. Tous
 les produits ont ici la même marge relative, donc l'ordre des commandes compte peu.
 
-Les 28 derniers jours restent réservés au test final et n'ont pas été évalués.
-
 Détails et limites : [référence](docs/phase-03-silver-baseline.md),
 [LightGBM](docs/phase-04-lightgbm.md), [quantiles](docs/phase-05-quantiles.md),
-[stocks](docs/phase-06-simulation-stocks.md) et [budget](docs/phase-07-budget.md).
+[stocks](docs/phase-06-simulation-stocks.md),
+[budget](docs/phase-07-budget.md) et [test final](docs/phase-08-test-final.md).
 
 ## Périmètre du MVP
 
@@ -130,6 +145,7 @@ python -m supplymind evaluate-lightgbm
 python -m supplymind evaluate-quantiles
 python -m supplymind simulate-stock
 python -m supplymind optimise-budget
+python -m supplymind run-final-test
 ```
 
 ### Inspection des données Raw
@@ -164,4 +180,5 @@ que lorsqu'ils contiendront une fonctionnalité réelle.
 
 ## Prochaine phase
 
-La phase 8 évaluera une seule fois les choix déjà figés sur les 28 jours du test final.
+La phase 9 cherchera à reconnaître les produits qui ne se vendent plus, puis mesurera ce changement
+sur les jours `d_1914` à `d_1941`, jamais évalués.
