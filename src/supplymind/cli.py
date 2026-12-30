@@ -76,6 +76,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
     )
     model_parser.add_argument("--output-dir", type=Path, default=Path("reports/lightgbm"))
+
+    quantile_parser = subparsers.add_parser(
+        "evaluate-quantiles",
+        help="forecast low, central and high quantiles and measure their reliability",
+    )
+    quantile_parser.add_argument(
+        "--project-config", type=Path, default=Path("configs/project.toml")
+    )
+    quantile_parser.add_argument(
+        "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
+    )
+    quantile_parser.add_argument("--output-dir", type=Path, default=Path("reports/quantiles"))
     return parser
 
 
@@ -149,6 +161,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"LightGBM objective: {report['selected_objective']}")
         print(f"Validation MAE {model['mae']:.2f} | reference {reference['mae']:.2f}")
         print(f"MAE gain {report['mae_gain']['mean']:+.2f} (95% CI {low:+.2f} to {high:+.2f})")
+        return 0
+
+    if args.command == "evaluate-quantiles":
+        from supplymind.forecasting.quantiles import run_quantiles
+
+        if not args.silver_file.is_file():
+            print(f"Silver table not found: {args.silver_file}. Run build-silver first.")
+            return 1
+        report = run_quantiles(args.project_config, args.silver_file, args.output_dir)
+        scores = report["validation"]["lightgbm"]
+        print(
+            f"Sales at or below the high bound: {scores['at_or_below_high']:.1%} | "
+            f"below the low bound: {scores['below_low']:.1%}"
+        )
+        print(f"Interval coverage {scores['coverage']:.1%} | width {scores['width']:.2f}")
         return 0
 
     print(build_status_message())

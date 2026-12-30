@@ -138,6 +138,29 @@ def training_origins(origin: int, first_day: int) -> list[int]:
     return [day for day in candidates if day - HISTORY_DAYS + 1 >= first_day]
 
 
+def split_at_origin(daily: pd.DataFrame, origin: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Exemples d'entraînement connus à ``origin``, et les 28 jours à prévoir."""
+    known = daily.loc[daily["day_index"] <= origin]
+    training = build_examples(known, training_origins(origin, int(known["day_index"].min())))
+    return training.loc[~training["store_closed"]], build_examples(daily, [origin])
+
+
+def fit_predict(
+    training: pd.DataFrame,
+    window: pd.DataFrame,
+    objective: dict[str, Any],
+    features: Sequence[str] = tuple(FEATURES),
+) -> np.ndarray:
+    """Entraîne un modèle pour l'objectif donné et prévoit des ventes positives."""
+    columns = list(features)
+    model = lgb.train(
+        PARAMETERS | objective,
+        lgb.Dataset(training[columns], training["units"]),
+        num_boost_round=BOOSTING_ROUNDS,
+    )
+    return np.clip(model.predict(window[columns]), 0, None)
+
+
 def forecast_lightgbm(
     daily: pd.DataFrame,
     origin: int,
@@ -145,35 +168,17 @@ def forecast_lightgbm(
     features: Sequence[str] = tuple(FEATURES),
 ) -> pd.DataFrame:
     """Entraîne sur les ventes connues à ``origin`` puis prévoit les 28 jours suivants."""
-    columns = list(features)
-    known = daily.loc[daily["day_index"] <= origin]
-    training = build_examples(known, training_origins(origin, int(known["day_index"].min())))
-    training = training.loc[~training["store_closed"]]
-    model = lgb.train(
-        PARAMETERS | {"objective": objective},
-        lgb.Dataset(training[columns], training["units"]),
-        num_boost_round=BOOSTING_ROUNDS,
-    )
-    window = build_examples(daily, [origin])
-    window["forecast"] = np.clip(model.predict(window[columns]), 0, None)
+    training, window = split_at_origin(daily, origin)
+    window["forecast"] = fit_predict(training, window, {"objective": objective}, features)
     kept = ["day_index", "item_id", "forecast", "date", "demand_segment", "units", "store_closed"]
     return window[kept].assign(method="lightgbm", origin=origin)
 
 
-def compare_mae(
-    model: pd.DataFrame, reference: pd.DataFrame, draws: int = 5000, seed: int = 42
+def bootstrap_gain(
+    gain: pd.Series, products: pd.Series, draws: int = 5000, seed: int = 42
 ) -> dict[str, Any]:
-    """Gain de MAE sur la référence, avec un intervalle obtenu en rééchantillonnant les produits."""
-    pairs = model.merge(
-        reference[["day_index", "item_id", "forecast"]],
-        on=["day_index", "item_id"],
-        suffixes=("", "_reference"),
-        validate="one_to_one",
-    )
-    pairs = pairs.loc[~pairs["store_closed"]]
-    gain = (pairs["forecast_reference"] - pairs["units"]).abs()
-    gain -= (pairs["forecast"] - pairs["units"]).abs()
-    totals = gain.groupby(pairs["item_id"]).agg(["sum", "size"]).to_numpy()
+    """Gain moyen, avec un intervalle obtenu en rééchantillonnant les produits."""
+    totals = gain.groupby(products).agg(["sum", "size"]).to_numpy()
     picks = np.random.default_rng(seed).integers(0, len(totals), (draws, len(totals)))
     sampled = totals[picks].sum(axis=1)
     low, high = np.quantile(sampled[:, 0] / sampled[:, 1], [0.025, 0.975])
@@ -183,6 +188,20 @@ def compare_mae(
         "products_improved": int((totals[:, 0] > 0).sum()),
         "products": len(totals),
     }
+
+
+def compare_mae(model: pd.DataFrame, reference: pd.DataFrame) -> dict[str, Any]:
+    """Gain de MAE du modèle sur la référence, hors jours de fermeture."""
+    pairs = model.merge(
+        reference[["day_index", "item_id", "forecast"]],
+        on=["day_index", "item_id"],
+        suffixes=("", "_reference"),
+        validate="one_to_one",
+    )
+    pairs = pairs.loc[~pairs["store_closed"]]
+    gain = (pairs["forecast_reference"] - pairs["units"]).abs()
+    gain -= (pairs["forecast"] - pairs["units"]).abs()
+    return bootstrap_gain(gain, pairs["item_id"])
 
 
 def evaluate_lightgbm(daily: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:

@@ -10,8 +10,8 @@ recommandations de réapprovisionnement sous contraintes de budget et de capacit
 
 ## État du projet
 
-Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référence) et 4
-(LightGBM) sont terminées. Le projet fournit :
+Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référence), 4
+(LightGBM) et 5 (quantiles) sont terminées. Le projet fournit :
 
 - le téléchargement des fichiers M5, vérifié par empreinte MD5 ;
 - un contrôle du schéma et des dimensions des fichiers Raw ;
@@ -21,9 +21,10 @@ Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référ
 - une couche Silver quotidienne, écrite seulement si ses contrôles de qualité passent ;
 - une prévision de référence à 28 jours, évaluée sur deux fenêtres chronologiques ;
 - un modèle LightGBM comparé à cette référence avec le même protocole ;
+- des prévisions par quantiles (q10, q50, q90) dont la fiabilité est mesurée ;
 - des tests automatisés, dont la construction complète sur un petit jeu simulé.
 
-Les prévisions par quantiles et le moteur de stock ne sont pas encore implémentés.
+La simulation des stocks et le réapprovisionnement ne sont pas encore implémentés.
 
 ### Résultats
 
@@ -35,10 +36,18 @@ Les prévisions par quantiles et le moteur de stock ne sont pas encore implémen
 
 LightGBM réduit l'erreur absolue de 8 % par rapport à la référence (gain de MAE de 0,10 à 0,55,
 IC à 95 %), mais sous-estime les ventes de 13 %. Il ne suffit donc pas pour décider d'une
-commande. Les 28 derniers jours restent réservés au test final et n'ont pas été évalués.
+commande.
 
-Détails et limites : [référence](docs/phase-03-silver-baseline.md) et
-[LightGBM](docs/phase-04-lightgbm.md).
+| Bornes en validation | Objectif | Référence | LightGBM |
+|---|---:|---:|---:|
+| Ventes sous ou à la borne haute (q90) | 90 % | 82,1 % | **88,6 %** |
+| Ventes entre q10 et q90 | 80 % | 71,6 % | **77,4 %** |
+| Pinball loss | la plus basse | 1,351 | **1,177** |
+
+Les 28 derniers jours restent réservés au test final et n'ont pas été évalués.
+
+Détails et limites : [référence](docs/phase-03-silver-baseline.md),
+[LightGBM](docs/phase-04-lightgbm.md) et [quantiles](docs/phase-05-quantiles.md).
 
 ## Périmètre du MVP
 
@@ -101,6 +110,7 @@ La première commande télécharge environ 320 Mo. La seconde écrit les tables 
 python -m supplymind build-silver
 python -m supplymind evaluate-baseline
 python -m supplymind evaluate-lightgbm
+python -m supplymind evaluate-quantiles
 ```
 
 ### Inspection des données Raw
@@ -135,5 +145,5 @@ que lorsqu'ils contiendront une fonctionnalité réelle.
 
 ## Prochaine phase
 
-La phase 5 ajoutera les prévisions par quantiles, évaluées par leur couverture et la pinball
-loss, pour estimer le risque de rupture avant de simuler les stocks.
+La phase 6 simulera les stocks et comparera une politique de réapprovisionnement fondée sur ces
+prévisions à une politique naïve, avec des coûts, délais et budgets simulés.
