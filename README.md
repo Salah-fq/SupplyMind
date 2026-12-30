@@ -11,7 +11,7 @@ recommandations de réapprovisionnement sous contraintes de budget et de capacit
 ## État du projet
 
 Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référence), 4
-(LightGBM), 5 (quantiles) et 6 (simulation des stocks) sont terminées. Le projet fournit :
+(LightGBM), 5 (quantiles), 6 (simulation des stocks) et 7 (budget serré) sont terminées. Le projet fournit :
 
 - le téléchargement des fichiers M5, vérifié par empreinte MD5 ;
 - un contrôle du schéma et des dimensions des fichiers Raw ;
@@ -23,9 +23,10 @@ Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référ
 - un modèle LightGBM comparé à cette référence avec le même protocole ;
 - des prévisions par quantiles (q10, q50, q90) dont la fiabilité est mesurée ;
 - une simulation quotidienne des stocks, qui compare trois politiques de commande ;
+- une répartition optimisée d'un budget serré, comparée à une règle de priorité simple ;
 - des tests automatisés, dont la construction complète sur un petit jeu simulé.
 
-L'optimisation des commandes sous budget n'est pas encore implémentée.
+Le test final n'est pas encore évalué.
 
 ### Résultats
 
@@ -55,11 +56,15 @@ Dans cette simulation, de meilleures prévisions quotidiennes ne suffisent pas �
 LightGBM ne fait pas mieux qu'un simple quantile historique. Les coûts, délais et stocks sont des
 hypothèses.
 
+Avec un budget réduit à 0,8 fois les ventes moyennes, optimiser la répartition change le coût simulé
+de −1,2 % avec le quantile historique et de +3,5 % avec LightGBM : aucun gain n'est démontré. Tous
+les produits ont ici la même marge relative, donc l'ordre des commandes compte peu.
+
 Les 28 derniers jours restent réservés au test final et n'ont pas été évalués.
 
 Détails et limites : [référence](docs/phase-03-silver-baseline.md),
-[LightGBM](docs/phase-04-lightgbm.md), [quantiles](docs/phase-05-quantiles.md) et
-[stocks](docs/phase-06-simulation-stocks.md).
+[LightGBM](docs/phase-04-lightgbm.md), [quantiles](docs/phase-05-quantiles.md),
+[stocks](docs/phase-06-simulation-stocks.md) et [budget](docs/phase-07-budget.md).
 
 ## Périmètre du MVP
 
@@ -124,6 +129,7 @@ python -m supplymind evaluate-baseline
 python -m supplymind evaluate-lightgbm
 python -m supplymind evaluate-quantiles
 python -m supplymind simulate-stock
+python -m supplymind optimise-budget
 ```
 
 ### Inspection des données Raw
@@ -158,5 +164,4 @@ que lorsqu'ils contiendront une fonctionnalité réelle.
 
 ## Prochaine phase
 
-La phase 7 répartira un budget limité entre les produits par optimisation, et la comparera à la
-règle de priorité simple de la phase 6.
+La phase 8 évaluera une seule fois les choix déjà figés sur les 28 jours du test final.

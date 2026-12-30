@@ -117,11 +117,14 @@ def allocate_lots(
     lot_size: int,
     budget: float,
     room: float,
+    demand_samples: np.ndarray | None = None,
+    lost_unit_cost: np.ndarray | None = None,
 ) -> tuple[np.ndarray, bool]:
     """Lots à commander pour atteindre ``target``, et présence d'une limite atteinte.
 
     Quand tout ne tient pas dans le budget ou la capacité, chaque lot va au produit dont le
-    stock est le plus loin de sa cible. La règle est la même pour toutes les politiques.
+    stock est le plus loin de sa cible. Avec ``demand_samples`` (tirages × produits), il va
+    plutôt au produit qui évite le plus de coût de rupture attendu par dollar dépensé.
     """
     wanted = np.ceil(np.clip(target - position, 0, None) / lot_size - 1e-9).astype(int)
     lot_cost = unit_cost * lot_size
@@ -133,15 +136,23 @@ def allocate_lots(
         possible = (lots < wanted) & (lot_cost <= budget + 1e-9)
         if room + 1e-9 < lot_size or not possible.any():
             return lots * lot_size, True
-        ratio = np.where(possible, (position + lots * lot_size) / np.maximum(target, 1e-9), np.inf)
-        chosen = int(ratio.argmin())
+        level = position + lots * lot_size
+        if demand_samples is None:
+            score = -level / np.maximum(target, 1e-9)
+        else:
+            extra_sales = np.clip(demand_samples - level, 0, lot_size).mean(axis=0)
+            score = extra_sales * lost_unit_cost / lot_cost
+        chosen = int(np.where(possible, score, -np.inf).argmax())
         lots[chosen] += 1
         budget -= lot_cost[chosen]
         room -= lot_size
 
 
 def simulate(
-    scenario: Scenario, targets: pd.DataFrame, assumptions: Assumptions
+    scenario: Scenario,
+    targets: pd.DataFrame,
+    assumptions: Assumptions,
+    demand_samples: dict[int, np.ndarray] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Déroule les jours : livraison, commande, puis ventes. Renvoie produits-jours et journées.
 
@@ -171,6 +182,8 @@ def simulate(
                 assumptions.lot_size,
                 budget,
                 scenario.capacity.loc[day] - position.sum(),
+                None if demand_samples is None else demand_samples[day - 1],
+                assumptions.stockout_share * scenario.price,
             )
             arrivals[number + lead] += quantity
         spent = float(quantity @ unit_cost)
@@ -265,9 +278,20 @@ def bootstrap_difference(
     }
 
 
-def _decision_origins(training_origins: Sequence[int], lead: int) -> list[int]:
+def decision_origins(training_origins: Sequence[int], lead: int) -> list[int]:
     end = training_origins[-1] + HORIZON
     return list(range(training_origins[0], end - lead))
+
+
+def prepare_examples(
+    daily: pd.DataFrame, periods: dict[str, Sequence[int]], assumptions: Assumptions
+) -> pd.DataFrame:
+    """Exemples de demande cumulée pour l'entraînement et toutes les décisions."""
+    days = assumptions.covered_days
+    first_day = int(prepare_history(daily).dropna().index.min())
+    earliest = max(first_day + HISTORY_DAYS - 1, periods["selection"][0] - days - TRAINING_SPAN)
+    last_origin = decision_origins(periods["validation"], assumptions.lead_time_days)[-1]
+    return build_total_examples(daily, range(earliest, last_origin + 1), days)
 
 
 def evaluate_policies(
@@ -276,16 +300,13 @@ def evaluate_policies(
     """Règle chaque politique sur l'entraînement, puis compare les politiques en validation."""
     periods = dict(zip(("selection", "validation"), evaluation_origins(daily), strict=True))
     days, lead = assumptions.covered_days, assumptions.lead_time_days
-    first_day = int(prepare_history(daily).dropna().index.min())
-    earliest = max(first_day + HISTORY_DAYS - 1, periods["selection"][0] - days - TRAINING_SPAN)
-    last_origin = _decision_origins(periods["validation"], lead)[-1]
-    examples = build_total_examples(daily, range(earliest, last_origin + 1), days)
+    examples = prepare_examples(daily, periods, assumptions)
 
     scenarios, targets, scores = {}, {}, {}
     for period, origins in periods.items():
         scenarios[period] = build_scenario(daily, origins, assumptions)
         targets[period] = policy_targets(
-            daily, origins, _decision_origins(origins, lead), SETTINGS, days, examples
+            daily, origins, decision_origins(origins, lead), SETTINGS, days, examples
         )
         scores[period] = {
             policy: {

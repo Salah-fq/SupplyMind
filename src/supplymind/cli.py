@@ -98,6 +98,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
     )
     stock_parser.add_argument("--output-dir", type=Path, default=Path("reports/inventory"))
+
+    allocation_parser = subparsers.add_parser(
+        "optimise-budget",
+        help="compare two ways of sharing a tight budget between products",
+    )
+    allocation_parser.add_argument(
+        "--project-config", type=Path, default=Path("configs/project.toml")
+    )
+    allocation_parser.add_argument(
+        "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
+    )
+    allocation_parser.add_argument("--output-dir", type=Path, default=Path("reports/allocation"))
     return parser
 
 
@@ -202,6 +214,27 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"average stock value {scores['average_stock_value']:.0f} | "
                 f"holding and stockout cost {scores['total_cost']:.0f}"
             )
+        return 0
+
+    if args.command == "optimise-budget":
+        from supplymind.inventory.allocation import run_allocation
+
+        if not args.silver_file.is_file():
+            print(f"Silver table not found: {args.silver_file}. Run build-silver first.")
+            return 1
+        report = run_allocation(args.project_config, args.silver_file, args.output_dir)
+        factor = report["main_budget_factor"]
+        print(f"Weekly budget: {factor} times recent mean sales, simulated costs")
+        for name, scores in report["budgets"][str(factor)].items():
+            if name.endswith("/gain"):
+                low, high = scores["validation"]["ci95"]
+                change = scores["validation"]["change"]
+                print(f"{name}: cost {change:+.1%} (95% CI {low:+.1%} to {high:+.1%})")
+            else:
+                scores = scores["validation"]
+                print(
+                    f"{name}: fill rate {scores['fill_rate']:.1%} | cost {scores['total_cost']:.0f}"
+                )
         return 0
 
     print(build_status_message())
