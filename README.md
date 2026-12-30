@@ -11,8 +11,8 @@ recommandations de réapprovisionnement sous contraintes de budget et de capacit
 ## État du projet
 
 Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référence), 4
-(LightGBM), 5 (quantiles), 6 (simulation des stocks), 7 (budget serré) et 8 (test final) sont
-terminées. Le projet fournit :
+(LightGBM), 5 (quantiles), 6 (simulation des stocks), 7 (budget serré), 8 (test final) et 9
+(produits en pause) sont terminées. Le projet fournit :
 
 - le téléchargement des fichiers M5, vérifié par empreinte MD5 ;
 - un contrôle du schéma et des dimensions des fichiers Raw ;
@@ -27,22 +27,23 @@ terminées. Le projet fournit :
 - une répartition optimisée d'un budget serré, comparée à une règle de priorité simple ;
 - des tests automatisés, dont la construction complète sur un petit jeu simulé.
 
-Le test final a été évalué une seule fois, avec des choix commités avant de le lancer.
+Chacun des deux tests a été évalué une seule fois, avec des choix commités avant de le lancer.
 
-### Test final
+### Deux tests de 28 jours
 
-Mesuré sur 28 jours jamais utilisés pour choisir les modèles :
+| Mesure | Objectif | Test 1, référence | Test 1, LightGBM | Test 2, référence | Test 2, LightGBM |
+|---|---:|---:|---:|---:|---:|
+| MAE | la plus basse | **3,48** | 3,50 | 3,48 | **3,24** |
+| Pinball loss | la plus basse | 1,210 | **1,070** | 1,249 | **1,145** |
+| Ventes sous ou à la borne haute (q90) | 90 % | 81,1 % | **92,5 %** | 83,1 % | **88,9 %** |
+| Ventes entre q10 et q90 | 80 % | 74,6 % | **84,1 %** | 74,6 % | **80,8 %** |
 
-| Mesure | Objectif | Référence | LightGBM |
-|---|---:|---:|---:|
-| MAE | la plus basse | **3,48** | 3,50 |
-| Pinball loss | la plus basse | 1,210 | **1,070** |
-| Ventes sous ou à la borne haute (q90) | 90 % | 81,1 % | **92,5 %** |
-| Ventes entre q10 et q90 | 80 % | 74,6 % | **84,1 %** |
-
-**Les bornes sont fiables, mais le gain sur l'erreur centrale ne se confirme pas.** Un produit qui ne
-se vend plus depuis trois semaines suffit à l'effacer : le modèle continue de le prévoir. Côté stocks
-simulés, aucun gain n'est démontré.
+- **Les bornes sont fiables dans les deux tests**, et leur gain est démontré à chaque fois.
+- **Le gain sur l'erreur centrale est plus fragile.** Au premier test, un produit qui ne se vendait
+  plus l'a effacé. Au second, il est démontré (−7 %).
+- La correction ajoutée entre les deux, prévoir zéro après 7 jours sans vente, n'explique presque
+  rien : sans elle, la MAE du second test serait de 3,25.
+- Côté stocks simulés, aucun gain n'est démontré.
 
 ### Résultats en validation
 
@@ -79,7 +80,8 @@ les produits ont ici la même marge relative, donc l'ordre des commandes compte 
 Détails et limites : [référence](docs/phase-03-silver-baseline.md),
 [LightGBM](docs/phase-04-lightgbm.md), [quantiles](docs/phase-05-quantiles.md),
 [stocks](docs/phase-06-simulation-stocks.md),
-[budget](docs/phase-07-budget.md) et [test final](docs/phase-08-test-final.md).
+[budget](docs/phase-07-budget.md), [test final](docs/phase-08-test-final.md) et
+[produits en pause](docs/phase-09-produits-en-pause.md).
 
 ## Périmètre du MVP
 
@@ -146,6 +148,7 @@ python -m supplymind evaluate-quantiles
 python -m supplymind simulate-stock
 python -m supplymind optimise-budget
 python -m supplymind run-final-test
+python -m supplymind run-second-test
 ```
 
 ### Inspection des données Raw
@@ -178,7 +181,8 @@ supplymind/
 Les dossiers `api`, `dashboard`, `airflow`, `models` ou `docker` ne seront créés
 que lorsqu'ils contiendront une fonctionnalité réelle.
 
-## Prochaine phase
+## Suites possibles
 
-La phase 9 cherchera à reconnaître les produits qui ne se vendent plus, puis mesurera ce changement
-sur les jours `d_1914` à `d_1941`, jamais évalués.
+- présenter les prévisions et les stocks simulés dans un tableau de bord ;
+- réduire la sous-estimation des ventes, environ 12 % au second test. M5 n'a plus de jours inconnus :
+  ce travail demanderait d'autres données pour être jugé honnêtement.
