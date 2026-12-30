@@ -10,16 +10,30 @@ recommandations de réapprovisionnement sous contraintes de budget et de capacit
 
 ## État du projet
 
-Les phases 1 (initialisation) et 2 (ingestion) sont terminées. Le projet fournit :
+Les phases 1 (initialisation), 2 (ingestion) et 3 (Silver et prévision de référence) sont
+terminées. Le projet fournit :
 
 - le téléchargement des fichiers M5, vérifié par empreinte MD5 ;
 - un contrôle du schéma et des dimensions des fichiers Raw ;
 - une couche Bronze en Parquet, limitée au périmètre du MVP ;
 - une sélection de 50 produits calculée sans les 84 derniers jours, réservés à la
   validation et au test ;
+- une couche Silver quotidienne, écrite seulement si ses contrôles de qualité passent ;
+- une prévision de référence à 28 jours, évaluée sur deux fenêtres chronologiques ;
 - des tests automatisés, dont la construction complète sur un petit jeu simulé.
 
-Aucun modèle de prévision ni moteur de stock n'est encore implémenté.
+Aucun modèle d'apprentissage ni moteur de stock n'est encore implémenté.
+
+### Premier résultat
+
+| Prévision en validation | MAE | WMAPE |
+|---|---:|---:|
+| Répéter la dernière semaine | 4,40 | 49,6 % |
+| **Référence : moyenne par jour de semaine, 4 semaines** | **3,90** | **44,0 %** |
+
+C'est le niveau que LightGBM devra dépasser. Les 28 derniers jours restent réservés au test
+final et n'ont pas été évalués. Le protocole, les résultats par segment et les limites sont dans
+[`docs/phase-03-silver-baseline.md`](docs/phase-03-silver-baseline.md).
 
 ## Périmètre du MVP
 
@@ -76,6 +90,13 @@ La première commande télécharge environ 320 Mo. La seconde écrit les tables 
 `manifest.json` dans `data/bronze/`. Les règles et les résultats sont décrits dans
 [`docs/phase-02-ingestion.md`](docs/phase-02-ingestion.md).
 
+### Couche Silver et prévision de référence
+
+```powershell
+python -m supplymind build-silver
+python -m supplymind evaluate-baseline
+```
+
 ### Inspection des données Raw
 
 Pour contrôler seulement les fichiers présents dans `data/raw/` :
@@ -108,5 +129,5 @@ que lorsqu'ils contiendront une fonctionnalité réelle.
 
 ## Prochaine phase
 
-La phase 3 portera sur la couche Silver : ventes au format long, jointure du calendrier et
-des prix, contrôles de qualité. La baseline saisonnière et les prévisions viendront ensuite.
+La phase 4 ajoutera les variables explicatives (prix, événements, SNAP) et LightGBM, puis les
+quantiles, comparés à la référence avec le même protocole.

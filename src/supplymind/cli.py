@@ -51,6 +51,22 @@ def build_parser() -> argparse.ArgumentParser:
     bronze_parser.add_argument("--project-config", type=Path, default=Path("configs/project.toml"))
     bronze_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw"))
     bronze_parser.add_argument("--bronze-dir", type=Path, default=Path("data/bronze"))
+
+    silver_parser = subparsers.add_parser(
+        "build-silver",
+        help="build and check the daily sales table",
+    )
+    silver_parser.add_argument("--bronze-dir", type=Path, default=Path("data/bronze"))
+    silver_parser.add_argument("--silver-dir", type=Path, default=Path("data/silver"))
+
+    baseline_parser = subparsers.add_parser(
+        "evaluate-baseline",
+        help="evaluate the 28-day reference forecasts on the validation windows",
+    )
+    baseline_parser.add_argument(
+        "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
+    )
+    baseline_parser.add_argument("--output-dir", type=Path, default=Path("reports/baseline"))
     return parser
 
 
@@ -83,6 +99,33 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Bronze build failed: {error}")
             return 1
         print(f"Bronze layer built: {manifest['scope']['selected_product_count']} products")
+        return 0
+
+    if args.command == "build-silver":
+        from supplymind.transformation.silver import SilverDataError, build_silver_layer
+
+        try:
+            report = build_silver_layer(args.bronze_dir, args.silver_dir)
+        except SilverDataError as error:
+            print(f"Silver build failed: {error}")
+            return 1
+        print(f"Silver layer built: {report['rows']} rows, {report['products']} products")
+        return 0
+
+    if args.command == "evaluate-baseline":
+        from supplymind.forecasting.baseline import run_baseline
+
+        if not args.silver_file.is_file():
+            print(f"Silver table not found: {args.silver_file}. Run build-silver first.")
+            return 1
+        report = run_baseline(args.silver_file, args.output_dir)
+        method = report["selected_method"]
+        scores = report["validation"][method]
+        print(f"Reference forecast: {method}")
+        print(
+            f"Validation MAE {scores['mae']:.2f} | WMAPE {scores['wmape']:.1%} | "
+            f"bias {scores['bias']:+.1%}"
+        )
         return 0
 
     print(build_status_message())

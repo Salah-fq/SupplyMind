@@ -16,5 +16,6 @@ M5 initialement attendus sont :
 - `sell_prices.csv`.
 
 `python -m supplymind download-m5` les télécharge et `python -m supplymind build-bronze`
-construit la couche Bronze. Les couches Silver et Gold n'existent pas encore.
+construit la couche Bronze, puis `build-silver` la couche Silver. La couche Gold n'existe pas
+encore.
 
