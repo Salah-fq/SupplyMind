@@ -1,0 +1,9 @@
+# Choix figés avant de lire les ventes de d_1914 à d_1941.
+last_known_day = 1913
+
+[forecast]
+objective = "regression_l1"
+reference = "weekday_mean_4_weeks"
+quantile_reference = "same_weekday_8_weeks"
+# Au-delà de ce nombre de jours sans vente, la prévision centrale vaut zéro.
+pause_days = 7

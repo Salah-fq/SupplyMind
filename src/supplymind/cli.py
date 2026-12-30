@@ -121,6 +121,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
     )
     final_parser.add_argument("--output-dir", type=Path, default=Path("reports/final_test"))
+
+    second_parser = subparsers.add_parser(
+        "run-second-test",
+        help="evaluate the rule for paused products once on 28 new days",
+    )
+    second_parser.add_argument("--test-config", type=Path, default=Path("configs/second_test.toml"))
+    second_parser.add_argument("--project-config", type=Path, default=Path("configs/project.toml"))
+    second_parser.add_argument("--bronze-dir", type=Path, default=Path("data/bronze"))
+    second_parser.add_argument("--raw-dir", type=Path, default=Path("data/raw"))
+    second_parser.add_argument("--output-dir", type=Path, default=Path("reports/second_test"))
     return parser
 
 
@@ -267,6 +277,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Final test, days {report['days'][0]} to {report['days'][1]}")
         print(f"MAE {model['mae']:.2f} | reference {reference['mae']:.2f}")
         print(f"Sales at or below the high bound: {bounds['at_or_below_high']:.1%}")
+        return 0
+
+    if args.command == "run-second-test":
+        from supplymind.final_test import FinalTestError
+        from supplymind.second_test import run_second_test
+        from supplymind.transformation.silver import SilverDataError
+
+        try:
+            report = run_second_test(
+                args.test_config,
+                args.project_config,
+                args.bronze_dir,
+                args.raw_dir,
+                args.output_dir,
+            )
+        except (FinalTestError, SilverDataError, FileNotFoundError) as error:
+            print(f"Second test not run: {error}")
+            return 1
+        print(f"Second test, days {report['days'][0]} to {report['days'][1]}")
+        for name, scores in report["central"].items():
+            print(f"{name}: MAE {scores['mae']:.2f} | bias {scores['bias']:+.1%}")
         return 0
 
     print(build_status_message())
