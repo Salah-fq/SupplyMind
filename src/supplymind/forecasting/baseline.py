@@ -91,16 +91,25 @@ def score(forecasts: pd.DataFrame) -> dict[str, float]:
     }
 
 
-def evaluate_baselines(daily: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Choisit la référence sur l'entraînement et la mesure sur la validation."""
+def evaluation_origins(daily: pd.DataFrame) -> tuple[list[int], list[int]]:
+    """Derniers jours connus des fenêtres de sélection, puis de validation."""
     last_day = int(daily["day_index"].max())
     count = SELECTION_WINDOWS + VALIDATION_WINDOWS
     origins = [last_day - HORIZON * step for step in range(count, 0, -1)]
+    return origins[:SELECTION_WINDOWS], origins[SELECTION_WINDOWS:]
+
+
+def evaluate_baselines(daily: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Choisit la référence sur l'entraînement et la mesure sur la validation."""
+    selection_origins, validation_origins = evaluation_origins(daily)
     forecasts = pd.concat(
-        [forecast_window(daily, origin, method) for origin in origins for method in METHODS],
+        [
+            forecast_window(daily, origin, method)
+            for origin in selection_origins + validation_origins
+            for method in METHODS
+        ],
         ignore_index=True,
     )
-    validation_origins = origins[SELECTION_WINDOWS:]
     is_validation = forecasts["origin"].isin(validation_origins)
 
     selection = {m: score(g) for m, g in forecasts.loc[~is_validation].groupby("method")}
@@ -110,7 +119,7 @@ def evaluate_baselines(daily: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any
     report = {
         "horizon_days": HORIZON,
         "selected_method": selected,
-        "selection_origins": origins[:SELECTION_WINDOWS],
+        "selection_origins": selection_origins,
         "validation_origins": validation_origins,
         "test_days_not_read": TEST_DAYS,
         "selection": selection,

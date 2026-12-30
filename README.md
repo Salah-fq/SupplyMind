@@ -10,8 +10,8 @@ recommandations de réapprovisionnement sous contraintes de budget et de capacit
 
 ## État du projet
 
-Les phases 1 (initialisation), 2 (ingestion) et 3 (Silver et prévision de référence) sont
-terminées. Le projet fournit :
+Les phases 1 (initialisation), 2 (ingestion), 3 (Silver et prévision de référence) et 4
+(LightGBM) sont terminées. Le projet fournit :
 
 - le téléchargement des fichiers M5, vérifié par empreinte MD5 ;
 - un contrôle du schéma et des dimensions des fichiers Raw ;
@@ -20,20 +20,25 @@ terminées. Le projet fournit :
   validation et au test ;
 - une couche Silver quotidienne, écrite seulement si ses contrôles de qualité passent ;
 - une prévision de référence à 28 jours, évaluée sur deux fenêtres chronologiques ;
+- un modèle LightGBM comparé à cette référence avec le même protocole ;
 - des tests automatisés, dont la construction complète sur un petit jeu simulé.
 
-Aucun modèle d'apprentissage ni moteur de stock n'est encore implémenté.
+Les prévisions par quantiles et le moteur de stock ne sont pas encore implémentés.
 
-### Premier résultat
+### Résultats
 
-| Prévision en validation | MAE | WMAPE |
-|---|---:|---:|
-| Répéter la dernière semaine | 4,40 | 49,6 % |
-| **Référence : moyenne par jour de semaine, 4 semaines** | **3,90** | **44,0 %** |
+| Prévision en validation | MAE | WMAPE | Biais |
+|---|---:|---:|---:|
+| Répéter la dernière semaine | 4,40 | 49,6 % | −7,9 % |
+| Référence : moyenne par jour de semaine, 4 semaines | 3,90 | 44,0 % | −2,4 % |
+| **LightGBM** | **3,59** | **40,4 %** | −12,8 % |
 
-C'est le niveau que LightGBM devra dépasser. Les 28 derniers jours restent réservés au test
-final et n'ont pas été évalués. Le protocole, les résultats par segment et les limites sont dans
-[`docs/phase-03-silver-baseline.md`](docs/phase-03-silver-baseline.md).
+LightGBM réduit l'erreur absolue de 8 % par rapport à la référence (gain de MAE de 0,10 à 0,55,
+IC à 95 %), mais sous-estime les ventes de 13 %. Il ne suffit donc pas pour décider d'une
+commande. Les 28 derniers jours restent réservés au test final et n'ont pas été évalués.
+
+Détails et limites : [référence](docs/phase-03-silver-baseline.md) et
+[LightGBM](docs/phase-04-lightgbm.md).
 
 ## Périmètre du MVP
 
@@ -90,11 +95,12 @@ La première commande télécharge environ 320 Mo. La seconde écrit les tables 
 `manifest.json` dans `data/bronze/`. Les règles et les résultats sont décrits dans
 [`docs/phase-02-ingestion.md`](docs/phase-02-ingestion.md).
 
-### Couche Silver et prévision de référence
+### Couche Silver et prévisions
 
 ```powershell
 python -m supplymind build-silver
 python -m supplymind evaluate-baseline
+python -m supplymind evaluate-lightgbm
 ```
 
 ### Inspection des données Raw
@@ -129,5 +135,5 @@ que lorsqu'ils contiendront une fonctionnalité réelle.
 
 ## Prochaine phase
 
-La phase 4 ajoutera les variables explicatives (prix, événements, SNAP) et LightGBM, puis les
-quantiles, comparés à la référence avec le même protocole.
+La phase 5 ajoutera les prévisions par quantiles, évaluées par leur couverture et la pinball
+loss, pour estimer le risque de rupture avant de simuler les stocks.

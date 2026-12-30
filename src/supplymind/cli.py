@@ -67,6 +67,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
     )
     baseline_parser.add_argument("--output-dir", type=Path, default=Path("reports/baseline"))
+
+    model_parser = subparsers.add_parser(
+        "evaluate-lightgbm",
+        help="train LightGBM and compare it with the reference on the validation windows",
+    )
+    model_parser.add_argument(
+        "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
+    )
+    model_parser.add_argument("--output-dir", type=Path, default=Path("reports/lightgbm"))
     return parser
 
 
@@ -126,6 +135,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"Validation MAE {scores['mae']:.2f} | WMAPE {scores['wmape']:.1%} | "
             f"bias {scores['bias']:+.1%}"
         )
+        return 0
+
+    if args.command == "evaluate-lightgbm":
+        from supplymind.forecasting.lightgbm_model import run_lightgbm
+
+        if not args.silver_file.is_file():
+            print(f"Silver table not found: {args.silver_file}. Run build-silver first.")
+            return 1
+        report = run_lightgbm(args.silver_file, args.output_dir)
+        model, reference = report["validation"]["lightgbm"], report["validation"]["reference"]
+        low, high = report["mae_gain"]["ci95"]
+        print(f"LightGBM objective: {report['selected_objective']}")
+        print(f"Validation MAE {model['mae']:.2f} | reference {reference['mae']:.2f}")
+        print(f"MAE gain {report['mae_gain']['mean']:+.2f} (95% CI {low:+.2f} to {high:+.2f})")
         return 0
 
     print(build_status_message())
