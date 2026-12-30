@@ -110,6 +110,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
     )
     allocation_parser.add_argument("--output-dir", type=Path, default=Path("reports/allocation"))
+
+    final_parser = subparsers.add_parser(
+        "run-final-test",
+        help="evaluate the frozen choices once on the last 28 days",
+    )
+    final_parser.add_argument("--test-config", type=Path, default=Path("configs/final_test.toml"))
+    final_parser.add_argument("--project-config", type=Path, default=Path("configs/project.toml"))
+    final_parser.add_argument(
+        "--silver-file", type=Path, default=Path("data/silver/daily_sales.parquet")
+    )
+    final_parser.add_argument("--output-dir", type=Path, default=Path("reports/final_test"))
     return parser
 
 
@@ -235,6 +246,27 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(
                     f"{name}: fill rate {scores['fill_rate']:.1%} | cost {scores['total_cost']:.0f}"
                 )
+        return 0
+
+    if args.command == "run-final-test":
+        from supplymind.final_test import FinalTestError, run_final_test
+
+        if not args.silver_file.is_file():
+            print(f"Silver table not found: {args.silver_file}. Run build-silver first.")
+            return 1
+        try:
+            report = run_final_test(
+                args.test_config, args.project_config, args.silver_file, args.output_dir
+            )
+        except FinalTestError as error:
+            print(f"Final test not run: {error}")
+            return 1
+        forecasts = report["forecasts"]
+        model, reference = forecasts["central"]["lightgbm"], forecasts["central"]["reference"]
+        bounds = forecasts["quantiles"]["lightgbm"]
+        print(f"Final test, days {report['days'][0]} to {report['days'][1]}")
+        print(f"MAE {model['mae']:.2f} | reference {reference['mae']:.2f}")
+        print(f"Sales at or below the high bound: {bounds['at_or_below_high']:.1%}")
         return 0
 
     print(build_status_message())

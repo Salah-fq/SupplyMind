@@ -1,0 +1,25 @@
+# Choix figés avant l'évaluation du test final. Ils viennent des fenêtres d'entraînement et ne
+# doivent plus changer.
+last_known_day = 1885
+
+[forecast]
+objective = "regression_l1"
+reference = "weekday_mean_4_weeks"
+quantile_reference = "same_weekday_8_weeks"
+
+# Jours de sécurité pour la couverture fixe, niveau de quantile pour les autres politiques.
+[stock]
+fixed_cover = 2
+historical_quantile = 0.9
+lightgbm_quantile = 0.85
+
+[budget]
+weekly_budget_factor = 0.8
+
+[budget.historical_quantile]
+priority_rule = 0.95
+optimised = 0.95
+
+[budget.lightgbm_quantile]
+priority_rule = 0.9
+optimised = 0.95
